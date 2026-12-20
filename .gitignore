@@ -3,3 +3,6 @@ __pycache__/
 .pytest_cache/
 save.json
 save.tmp
+.env
+*.pyc
+.venv_test/
