@@ -96,7 +96,9 @@ class GardenTests(TestCase):
     def run_route(self, choices, ending, points, noise):
         answers = [answer for choice in choices for answer in ("", choice)]
         with patch("builtins.input", side_effect=answers):
-            game.play(self.player, self.path)
+            # Isolate the original route scores from the random bonus or penalty.
+            with patch("game_logic.random_event", return_value="Stable"):
+                game.play(self.player, self.path)
         self.assertEqual(self.player["next_scene"], 11)
         self.assertEqual(self.player["garden_points"], points)
         self.assertEqual(self.player["noise_marks"], noise)
