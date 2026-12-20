@@ -1,6 +1,10 @@
-# Greenhouse After Dark · MS539 Assignment 7.1
+# Greenhouse After Dark | MS539 Assignment 7.1
 
-A ten-decision oxygen garden adventure aboard Eden’s Wake. This function-based edition adapts main_backup.py. The game uses Python alone. Open the extracted folder containing main.py in VS Code. In a Windows PowerShell terminal run these commands one at a time.
+Keep the oxygen garden aboard Eden’s Wake alive through ten decisions. Finish with at least 50 garden points and at most 5 noise marks.
+
+## Windows setup
+
+Use Python 3.14 with Tkinter (the version used for development). From the directory containing main.py, run each PowerShell command separately.
 
 ~~~powershell
 py -m venv .venv
@@ -8,53 +12,20 @@ py -m venv .venv
 .\.venv\Scripts\python.exe main.py
 ~~~
 
-Choose N for a new shift. Press Enter through the introduction. At each supply prompt, type fertilizer for five extra points, damper for permanent noise reduction, save to checkpoint and quit, or Enter to begin the scene. Choose A, B or C. To resume, restart and enter Y. Saving replaces save.json in the current folder. A new game leaves the old checkpoint intact until you save again.
+For the graphical version run `.\.venv\Scripts\python.exe gui.py`. Run one interface at a time. Tkinter is included with typical Windows Python installations. Check it with `py -m tkinter`.
 
-## Testing
+## Play
 
-Run pytest from the folder containing main.py. The first command runs the graded suite. The second deliberately runs the old directions separately and should fail once.
+In the terminal choose N, enter your name and press Enter through the introduction. At each supply prompt enter fertilizer, damper, save or press Enter to see the choices. Choose A, B or C. Save exits the terminal shift. Restart and choose Y to resume. Rich displays the title, score thresholds and noise warnings.
 
-~~~powershell
-.\.venv\Scripts\python.exe -m pytest -v
-.\.venv\Scripts\python.exe -m pytest -v demo/check_directions.py
-~~~
+In Tkinter enter a name and click New shift. Read the location, use supplies and click a choice. Save and Load share the terminal's save.json in the current working directory. Saving overwrites one checkpoint. New shift or Load replaces unsaved progress. The GUI uses a shorter introduction and ending. Fertilizer adds five points once. The damper reduces each incoming noise increase by one. A random event follows decision five.
 
-The 15 unittest-compatible tests in tests/test_game.py use assertions, mocked keyboard input and temporary folders. They cover player scores, exact win limits, invalid choices, consumable and wearable items, bad saves, a checkpoint across systems and both ten-scene endings. The before-fix demonstration has a separate filename so normal pytest discovery skips it. To run without pytest use py -m unittest discover -s tests -v.
+## External integration
 
-Limitations include incomplete coverage of middle choices, real terminal appearance, disk permission failures and the narrative introduction. Save validation checks structure and ranges but cannot prove that a particular sequence produced a score. One checkpoint per working folder. See WALKTHROUGH.md for debugging notes and recording steps.
+[Weather data by Open-Meteo](https://open-meteo.com/) supplies Cincinnati's current temperature in Celsius to simulate the greenhouse climate. No key or credentials are required. Requests retrieves current.temperature_2m once per new shift. Below 0 or above 32 costs three points. From 18 through 27 earns five. Other temperatures have no effect. These are fictional game rules. A five-second request timeout, HTTP error, bad JSON or missing reading results in a neutral fallback. Loading never reapplies weather. Live scores vary with temperature and random events.
 
-## Debugging and Regression Testing
+## Design and testing
 
-### Defect Identified
-The original game instructions displayed incorrect starting
-Garden Points and winning conditions.
+Both interfaces call game_logic.py. models.py defines Player, Item, Fertilizer, Damper and Location. scenes.py contains ten locations. events.py picks a random effect. The GUI keeps network work off the Tkinter thread.
 
-### Expected Behavior
-Players should begin with 50 Garden Points and 0 Noise Marks.
-Winning requires at least 50 Garden Points and no more than
-5 Noise Marks.
-
-### Actual Behavior
-The original instructions displayed 100 starting Garden Points,
-a minimum winning score of 24, and a maximum of 2 Noise Marks.
-
-### Root Cause
-Game rules were hardcoded in multiple locations, resulting
-in inconsistent instructions and game logic.
-
-### Correction
-Shared constants were implemented to maintain consistent
-starting values and winning conditions throughout the game.
-
-### Regression Testing
-An automated regression test was added to verify that the
-displayed instructions match the actual game rules.
-
-### Testing Techniques
-- Unit testing
-- Boundary testing
-- Invalid input testing
-- Regression testing
-- Integration testing
-- Mocking
-- Temporary file testing
+Run `.\.venv\Scripts\python.exe -m pytest -v`. The route tests hold the random event neutral. Integration tests mock the network and separately verify event timing, item effects, API failures and checkpoint limits. Manually verify live weather, window layout and cross-interface loading. The reference tests do not contact the real API.
