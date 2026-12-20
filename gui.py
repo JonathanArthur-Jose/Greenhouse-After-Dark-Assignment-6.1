@@ -5,7 +5,6 @@ from tkinter.scrolledtext import ScrolledText
 from threading import Thread
 from queue import Queue, Empty
 import game_logic as game
-from scenes import SCENES
 from weather_api import get_weather
 
 
@@ -30,6 +29,19 @@ class GreenhouseGUI:
             button = ttk.Button(bar, text=title, command=action)
             button.pack(side="left", padx=3)
             self.controls.append(button)
+        # Keep the new actions on their own line so long labels do not clip.
+        tools = ttk.Frame(root)
+        tools.pack()
+        self.take = ttk.Button(tools, text="Collect", command=self.collect, state="disabled")
+        self.take.pack(side="left")
+        self.controls.append(self.take)
+        self.tools = {}
+        for name in game.PICKUPS.values():
+            button = ttk.Button(tools, text=name.title(), state="disabled",
+                                command=lambda n=name: self.item(n))
+            button.pack(side="left", padx=2)
+            self.controls.append(button)
+            self.tools[name] = button
         self.stats = tk.Label(root, text="Start a shift or load a checkpoint. Aim for 50+ points and at most 5 noise.",
                               bg="#102b25", fg="white", font=("Segoe UI", 11))
         self.stats.pack(pady=10)
@@ -74,12 +86,18 @@ class GreenhouseGUI:
         self.stats.config(text=f"{s['name']}   |   Garden {s['garden_points']}   |   Noise {s['noise_marks']}   |   Oxygen {s['oxygen']}%"
                           f"\nSupplies: {inventory}   |   Damper equipped: {s['equipped']}")
         finished = game.finished(s)
+        pickup = game.available(s)
+        self.take.config(text="Collect " + pickup if pickup else "No pickup",
+                         state="normal" if pickup else "disabled")
+        for name, button in self.tools.items():
+            usable = not finished and not s["in_service"] and name in s["inventory"]
+            button.config(state="normal" if usable else "disabled")
         if s["oxygen"] == 0:
             body = "GAME OVER - Oxygen depleted. Emergency evacuation ordered."
         elif finished:
             body = "YOU WIN! Oxygen restored." if game.won(s["garden_points"], s["noise_marks"]) else "GAME OVER — Evacuation ordered."
         else:
-            room = SCENES[s["next_scene"] - 1]
+            room = game.current_room(s)
             body = room.name + "\n\n" + room.description
         for key, button in self.buttons.items():
             button.config(text=key if finished else key + ". " + room.choices[key]["text"],
@@ -94,9 +112,14 @@ class GreenhouseGUI:
         if result is not None:
             self.refresh(result)
 
+    def collect(self):
+        name = game.available(self.state)
+        if game.collect(self.state):
+            self.refresh("Collected " + name + ". " + game.ITEMS[name].description)
+
     def item(self, name):
         if self.state and not game.finished(self.state):
-            self.refresh("Used " + name if game.use_item(self.state, name) else "Item unavailable.")
+            self.refresh("Used " + name if game.use_item(self.state, name) else "Item unavailable or already at the limit.")
 
     def save(self):
         if self.state:

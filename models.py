@@ -17,6 +17,8 @@ class Player:
 
         # Create an empty inventory
         self.inventory = []
+        self.collected = False  # Has this room's pickup already been taken?
+        self.in_service = False
 
         # Determine if the damper is equipped
         self.equipped = False
@@ -49,6 +51,8 @@ class Player:
 
         return {
             "name": self.name,
+            "collected": self.collected,
+            "in_service": self.in_service,
             "oxygen": self.oxygen,
             "garden_points": self.garden_points,
             "noise_marks": self.noise_marks,
@@ -63,6 +67,8 @@ class Player:
         # Rebuild a player from an existing game state
         player = cls(state["name"])
 
+        player.collected = state["collected"]
+        player.in_service = state["in_service"]
         player.oxygen = state["oxygen"]
         player.garden_points = state["garden_points"]
         player.noise_marks = state["noise_marks"]
@@ -103,6 +109,7 @@ class Fertilizer(Item):
 
         # Increase the player's garden points
         player.add_points(5)
+        return True
 
 # Damper also inherits from the Item class
 class Damper(Item):
@@ -119,6 +126,7 @@ class Damper(Item):
 
         # Permanently equip the noise damper
         player.equipped = True
+        return True
 
 # This class represents a location inside the greenhouse
 class Location:
@@ -136,3 +144,43 @@ class Location:
         # Return the selected choice if it exists
         return self.choices.get(letter.upper())
 
+
+
+class OxygenCanister(Item):
+    def __init__(self):
+        super().__init__("canister", "Restore up to 25 oxygen.")
+
+    def use(self, player):
+        if player.oxygen == 100:
+            return False  # Keep the canister for later.
+        player.change_oxygen(25)
+        return True
+
+
+class RepairKit(Item):
+    def __init__(self):
+        super().__init__("kit", "Repair the beds for 10 garden points.")
+
+    def use(self, player):
+        player.add_points(10)
+        return True
+
+
+class SoundSuppressor(Item):
+    def __init__(self):
+        super().__init__("suppressor", "Remove up to two existing noise marks.")
+
+    def use(self, player):
+        if not player.noise_marks:
+            return False
+        player.noise_marks = max(0, player.noise_marks - 2)
+        return True
+
+
+class AccessCard(Item):
+    def __init__(self):
+        super().__init__("card", "Enter the service room for one emergency action.")
+
+    def use(self, player):
+        player.in_service = True
+        return True

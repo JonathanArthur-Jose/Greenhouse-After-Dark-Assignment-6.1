@@ -1,7 +1,7 @@
 """Terminal version of Greenhouse After Dark."""
 from game_logic import (START, MIN_POINTS, MAX_NOISE, SAVE, SUPPLIES, new_player,
     add_item, use_item, apply_choice, won, save_game, load_game, start_shift, make_decision, finished)
-from scenes import SCENES
+from game_logic import available, collect, current_room, ITEMS
 # Import external libraries to improve the game's appearance
 from rich.console import Console
 from rich.panel import Panel
@@ -243,7 +243,14 @@ def display_ending(state):
 def play(state, path=SAVE, rng=None):
     while not finished(state):
         print("Next scene", state["next_scene"], "| Supplies", state["inventory"])
-        action = input("Enter to play, fertilizer, damper, or save to save and quit: ").strip().lower()
+        print(current_room(state).name, "| Oxygen", state["oxygen"], "%")
+        pickup = available(state)
+        if pickup:
+            print("Found", pickup, "-", ITEMS[pickup].description, "Type take to collect.")
+        action = input("Enter to play, take, item name, or save: ").strip().lower()
+        if action == "take":
+            print("Collected." if collect(state) else "Nothing to collect.")
+            continue
         if action == "save":
             try:
                 save_game(state, path)
@@ -256,7 +263,7 @@ def play(state, path=SAVE, rng=None):
             print("Used." if use_item(state, action) else "Unavailable.")
             continue
         # Display the same data used by the GUI. Only make_decision advances the scene.
-        room = SCENES[state["next_scene"] - 1]
+        room = current_room(state)
         print(room.name, room.description, sep="\n")
         display_stats(state["garden_points"], state["noise_marks"], state["oxygen"])
         for key, option in room.choices.items():
