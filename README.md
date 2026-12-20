@@ -1,34 +1,59 @@
-# Greenhouse After Dark | MS539 Assignment 7.1
+# Greenhouse After Dark
+**MS539 Final Project · Advanced Developer Track**
 
-https://github.com/JonathanArthur-Jose/Greenhouse-After-Dark-Assignment-6.1/tree/assignment-7.1
+Aboard Eden’s Wake, the crew depends on a greenhouse that reacts to noise. Guide the night gardener through ten decisions. Keep oxygen above zero, finish with at least 50 garden points and accumulate no more than five noise marks. Running out of oxygen ends the shift immediately.
 
+## Start on Windows
 
-Keep the oxygen garden aboard Eden’s Wake alive through ten decisions. Finish with at least 50 garden points and at most 5 noise marks.
-
-## Windows setup
-
-Use Python 3.14 with Tkinter (the version used for development). From the directory containing main.py, run each PowerShell command separately.
+Use Python 3.14 with Tkinter. Open PowerShell in a parent folder for a fresh checkout. If you already have the project, open the final-project branch in its own folder and skip the first two lines.
 
 ~~~powershell
-py -m venv .venv
+git clone --branch final-project https://github.com/JonathanArthur-Jose/Greenhouse-After-Dark-Assignment-6.1.git GreenhouseFinal
+Set-Location GreenhouseFinal
+py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe main.py
+.\.venv\Scripts\python.exe gui.py
 ~~~
 
-For the graphical version run `.\.venv\Scripts\python.exe gui.py`. Run one interface at a time. Tkinter is included with typical Windows Python installations. Check it with `py -m tkinter`.
+For the terminal edition, run `.\.venv\Scripts\python.exe main.py`. Rich formats the title, status table and warnings. Run one interface at a time from the same directory. If Tkinter is missing, check the Python installation with `py -3.14 -m tkinter`.
 
-## Play
+## Play a shift
 
-In the terminal choose N, enter your name and press Enter through the introduction. At each supply prompt enter fertilizer, damper, save or press Enter to see the choices. Choose A, B or C. Save exits the terminal shift. Restart and choose Y to resume. Rich displays the title, score thresholds and noise warnings.
+In Tkinter, enter a name and select **New shift**. Read the current room and select A, B or C. In the terminal, enter N, give your name, then press Enter through the introduction. At the supplies prompt, enter an item name, type `take`, `go` or `save`, or press Enter to choose A, B or C. Invalid choices cost no turn.
 
-In Tkinter enter a name and click New shift. Read the location, use supplies and click a choice. Save and Load share the terminal's save.json in the current working directory. Saving overwrites one checkpoint. New shift or Load replaces unsaved progress. The GUI uses a shorter introduction and ending. Fertilizer adds five points once. The damper reduces each incoming noise increase by one. A random event follows decision five.
+- Start with 100 oxygen and zero noise. Each main decision consumes five oxygen. A +5 repair restores ten oxygen and a damaging choice costs another 15. Oxygen is capped at 100. A random event follows the fifth decision if the player survives.
+- Start with fertilizer (+5 garden) and a damper (reduces incoming noise). Collect the kit (+10 garden) in scene 2, suppressor (remove up to two noise) in 3, canister (restore up to 25 oxygen) in 5 and card in 6. Select Collect or type `take` before leaving a scene. Use the item button or type its short name.
+- Choose Visit or type `go` at the Airlock Workshop in scene 3 or Seed Vault in scene 7. Each side trip costs five oxygen and requires more than five remaining. Choose one action to return. Using the card opens a separate service room. A detour does not advance the ten main decisions.
 
-## External integration
+## Checkpoints
 
-[Weather data by Open-Meteo](https://open-meteo.com/) supplies Cincinnati's current temperature in Celsius to simulate the greenhouse climate. No key or credentials are required. Requests retrieves current.temperature_2m once per new shift. Below 0 or above 32 costs three points. From 18 through 27 earns five. Other temperatures have no effect. These are fictional game rules. A five-second request timeout, HTTP error, bad JSON or missing reading results in a neutral fallback. Loading never reapplies weather. Live scores vary with temperature and random events.
+Save writes a temporary file and replaces save.json in the working directory. Terminal save exits the shift. In the GUI choose Load or restart the terminal and enter Y. Points, oxygen, noise, items, damper and room progress are restored. Missing or invalid checkpoints are rejected. Older checkpoints without oxygen start with a full tank. Loading never requests another weather adjustment.
 
-## Design and testing
+## Weather
 
-Both interfaces call game_logic.py. models.py defines Player, Item, Fertilizer, Damper and Location. scenes.py contains ten locations. events.py picks a random effect. The GUI keeps network work off the Tkinter thread.
+[Weather data by Open-Meteo](https://open-meteo.com/) supplies Cincinnati’s current temperature as the station’s simulated climate. Requests calls the forecast endpoint once per new shift. No account, key or environment variable is needed. The game reads current.temperature_2m in Celsius. Below 0 or above 32 deducts three points. From 18 through 27 adds five. Other readings leave the starting 50 unchanged. A timeout, HTTP error, malformed response or missing reading triggers a visible offline message and zero adjustment. Tkinter fetches weather off the UI thread.
 
-Run `.\.venv\Scripts\python.exe -m pytest -v`. The route tests hold the random event neutral. Integration tests mock the network and separately verify event timing, item effects, API failures and checkpoint limits. Manually verify live weather, window layout and cross-interface loading. The reference tests do not contact the real API.
+## Test and inspect
+
+~~~powershell
+.\.venv\Scripts\python.exe -m pytest -v
+.\.venv\Scripts\python.exe -c "from weather_api import get_weather; print(get_weather())"
+~~~
+
+The suite covers routes, win and loss thresholds, API failures, oxygen, collectibles, persistence and Tkinter navigation. HTTP tests simulate responses. The second command checks live connectivity separately. A numeric temperature is a live result. None indicates fallback. A Tkinter test can skip when a display is unavailable.
+
+## Project structure
+
+| File | Responsibility |
+| --- | --- |
+| main.py / gui.py | Terminal prompts and Tkinter controls |
+| game_logic.py | Decisions, movement, inventory, weather effects and JSON checkpoints |
+| models.py | Player, Location and Item subclasses |
+| scenes.py / events.py | Ten story locations and random events |
+| weather_api.py | HTTP requests, response validation and fallback |
+| tests/ | Automated tests run from the project root |
+| requirements.txt | Rich, requests and pytest dependencies |
+
+## Known limitations
+
+One checkpoint is shared per working directory. Saving replaces the previous checkpoint. A new shift or load replaces unsaved progress. The main story has a fixed order with optional rooms. Current weather can vary or be unavailable. Checkpoint validation checks structure and ranges without reconstructing the entire play history.

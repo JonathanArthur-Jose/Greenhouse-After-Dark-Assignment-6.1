@@ -162,12 +162,14 @@ def load_game(path=SAVE):
         return None
     if len(items) != len(set(items)) or (data["equipped"] and "damper" in items):
         return None
+    # A pickup cannot have been collected in a room that contains no item.
+    if data["collected"] and data["next_scene"] not in PICKUPS:
+        return None
     if data["in_service"] and (finished(data) or "card" in items or data["next_scene"] < 6):
         return None
     return data
 
 
-#
 def start_shift(name, weather=None):
     # Only a NEW shift calls this function. Loading restores the adjusted score.
     state = new_player(name)
@@ -193,6 +195,9 @@ def make_decision(state, letter, rng=None):
     if state["detour"] == "inside":
         oxygen, noise, points = choice["effect"]
         state["oxygen"] = max(0, min(100, state["oxygen"] + oxygen))
+        # The damper absorbs incoming noise, never the benefit of a quiet action.
+        if noise > 0 and state["equipped"]:
+            noise -= 1
         state["noise_marks"] = max(0, state["noise_marks"] + noise)
         state["garden_points"] += points
         state["detour"] = "spent"  # No repeat rewards, even after reloading.

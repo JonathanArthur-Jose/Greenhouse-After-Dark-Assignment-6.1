@@ -91,3 +91,19 @@ def test_gui_navigation():
         assert str(app.go["state"]) == "disabled"
     finally:
         root.destroy()
+
+
+def test_workshop_damper():
+    state = at(3)
+    state["equipped"] = True
+    assert game.travel(state)
+    game.make_decision(state, "A")
+    assert state["noise_marks"] == 2
+
+
+def test_impossible_collection_flag(tmp_path):
+    state = at(4)
+    state["collected"] = True
+    path = tmp_path / "invalid.json"
+    game.save_game(state, path)
+    assert game.load_game(path) is None

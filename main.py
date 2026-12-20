@@ -76,7 +76,7 @@ def display_title():
         "[yellow]Oxygen Garden Survival Adventure[/yellow]\n\n"
         "[white]Let the Adventure Begin![/white]",
 
-        title="MS539 - Assignment 7.1",
+        title="MS539 - Final Project",
         border_style="green",
         expand=False
     )
@@ -151,9 +151,9 @@ Then your wrist monitor begins to beep.
     input("\nPress Enter to continue...")
     print("_" * 50)
 
-    print("\n\n THIS IS THE END OF THE INTRODUCTION TO THE SIM. MORE CONTENT TO FOLLOW. \n\n")
+    print("\n\nThe night shift begins.\n\n")
 
-    input("\nPress Enter to END SIMULATION INTRODUCTION...")
+    input("\nPress Enter to enter the greenhouse...")
     print("_" * 50)
 
 def display_game_directions():
