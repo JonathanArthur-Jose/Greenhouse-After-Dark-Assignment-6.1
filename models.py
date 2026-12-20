@@ -13,6 +13,7 @@ class Player:
 
         # Every player starts with zero noise marks
         self.noise_marks = 0
+        self.oxygen = 100  # Percentage of reserve air remaining.
 
         # Create an empty inventory
         self.inventory = []
@@ -22,6 +23,10 @@ class Player:
 
         # Start the player at the first scenario
         self.next_scene = 1
+
+    def change_oxygen(self, amount):
+        # Repairs cannot overfill the tank. Damage cannot make the gauge negative.
+        self.oxygen = max(0, min(100, self.oxygen + amount))
 
     def add_points(self, amount):
 
@@ -44,6 +49,7 @@ class Player:
 
         return {
             "name": self.name,
+            "oxygen": self.oxygen,
             "garden_points": self.garden_points,
             "noise_marks": self.noise_marks,
             "inventory": self.inventory.copy(),
@@ -57,6 +63,7 @@ class Player:
         # Rebuild a player from an existing game state
         player = cls(state["name"])
 
+        player.oxygen = state["oxygen"]
         player.garden_points = state["garden_points"]
         player.noise_marks = state["noise_marks"]
         player.inventory = state["inventory"].copy()

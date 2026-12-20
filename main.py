@@ -1,6 +1,6 @@
 """Terminal version of Greenhouse After Dark."""
 from game_logic import (START, MIN_POINTS, MAX_NOISE, SAVE, SUPPLIES, new_player,
-    add_item, use_item, apply_choice, won, save_game, load_game, start_shift, make_decision)
+    add_item, use_item, apply_choice, won, save_game, load_game, start_shift, make_decision, finished)
 from scenes import SCENES
 # Import external libraries to improve the game's appearance
 from rich.console import Console
@@ -12,7 +12,7 @@ console = Console()
 
 print("_" * 50)
 
-def display_stats(garden_points, noise_marks):
+def display_stats(garden_points, noise_marks, oxygen):
 
     # Create a table to organize the player's current statistics
     table = Table(title="Greenhouse Status")
@@ -48,6 +48,8 @@ def display_stats(garden_points, noise_marks):
         noise_status
     )
 
+    status = "Empty" if oxygen == 0 else "Low" if oxygen <= 25 else "Stable"
+    table.add_row("Oxygen", f"{oxygen}%", status)
     # Display the completed table
     console.print(table)
 
@@ -155,6 +157,7 @@ Then your wrist monitor begins to beep.
     print("_" * 50)
 
 def display_game_directions():
+    print("Oxygen starts at 100%. Each turn costs 5. Best repairs add 10, damage costs 15 more. Zero ends the shift.")
     print(f"Start with {START} Garden Points and 0 Noise Marks.")
     print(f"Win with at least {MIN_POINTS} Garden Points and no more than {MAX_NOISE} Noise Marks.")
     print("Choose A, B or C for each of ten scenes. Repairs score +5 or +3. Damage costs 4.")
@@ -172,7 +175,10 @@ def get_player_choice():
         print("_" * 100)
 def display_ending(state):
     garden_points, noise_marks = state["garden_points"], state["noise_marks"]
-    display_stats(garden_points, noise_marks)
+    display_stats(garden_points, noise_marks, state["oxygen"])
+    if state["oxygen"] == 0:
+        print("GAME OVER - Oxygen depleted. Emergency evacuation ordered.")
+        return
     if won(garden_points, noise_marks):
         print("YOU WIN! The Morning Handoff")
         print("""
@@ -235,7 +241,7 @@ def display_ending(state):
 
 
 def play(state, path=SAVE, rng=None):
-    while state["next_scene"] <= len(SCENES):
+    while not finished(state):
         print("Next scene", state["next_scene"], "| Supplies", state["inventory"])
         action = input("Enter to play, fertilizer, damper, or save to save and quit: ").strip().lower()
         if action == "save":
@@ -252,7 +258,7 @@ def play(state, path=SAVE, rng=None):
         # Display the same data used by the GUI. Only make_decision advances the scene.
         room = SCENES[state["next_scene"] - 1]
         print(room.name, room.description, sep="\n")
-        display_stats(state["garden_points"], state["noise_marks"])
+        display_stats(state["garden_points"], state["noise_marks"], state["oxygen"])
         for key, option in room.choices.items():
             print(key, option["text"])
         print(make_decision(state, get_player_choice(), rng))

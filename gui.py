@@ -71,10 +71,12 @@ class GreenhouseGUI:
     def refresh(self, message):
         s = self.state
         inventory = ", ".join(s["inventory"]) or "empty"
-        self.stats.config(text=f"{s['name']}   |   Garden {s['garden_points']}   |   Noise {s['noise_marks']}"
+        self.stats.config(text=f"{s['name']}   |   Garden {s['garden_points']}   |   Noise {s['noise_marks']}   |   Oxygen {s['oxygen']}%"
                           f"\nSupplies: {inventory}   |   Damper equipped: {s['equipped']}")
-        finished = s["next_scene"] > len(SCENES)
-        if finished:
+        finished = game.finished(s)
+        if s["oxygen"] == 0:
+            body = "GAME OVER - Oxygen depleted. Emergency evacuation ordered."
+        elif finished:
             body = "YOU WIN! Oxygen restored." if game.won(s["garden_points"], s["noise_marks"]) else "GAME OVER — Evacuation ordered."
         else:
             room = SCENES[s["next_scene"] - 1]
@@ -93,7 +95,7 @@ class GreenhouseGUI:
             self.refresh(result)
 
     def item(self, name):
-        if self.state and self.state["next_scene"] <= len(SCENES):
+        if self.state and not game.finished(self.state):
             self.refresh("Used " + name if game.use_item(self.state, name) else "Item unavailable.")
 
     def save(self):

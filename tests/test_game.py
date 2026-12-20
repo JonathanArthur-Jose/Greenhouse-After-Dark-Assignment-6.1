@@ -108,4 +108,6 @@ class GardenTests(TestCase):
         self.run_route("ABCABACBAC", "YOU WIN!", 100, 0)
 
     def test_full_loss(self):
-        self.run_route("CABBABBACB", "GAME OVER", 10, 20)
+        # Isolate the original ten-scene loss from the new early oxygen ending.
+        with patch("models.Player.change_oxygen"):
+            self.run_route("CABBABBACB", "GAME OVER", 10, 20)

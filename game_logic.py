@@ -29,7 +29,7 @@ def add_item(state, item):
 def use_item(state, item):
 
     # Make sure the player owns the requested item
-    if item not in state["inventory"] or item not in SUPPLIES:
+    if finished(state) or item not in state["inventory"] or item not in SUPPLIES:
         return False
 
     # Create a player from the current game state
@@ -60,8 +60,12 @@ def apply_choice(state, points, noise):
     return added
 
 
-def won(points, noise):
-    return points >= MIN_POINTS and noise <= MAX_NOISE
+def finished(state):
+    return state["oxygen"] == 0 or state["next_scene"] > len(SCENES)
+
+
+def won(points, noise, oxygen=100):
+    return oxygen > 0 and points >= MIN_POINTS and noise <= MAX_NOISE
 
 
 def save_game(state, path=SAVE):
@@ -77,13 +81,16 @@ def load_game(path=SAVE):
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+    # Assignment 7.1 checkpoints predate oxygen. Give those players a full tank.
+    if isinstance(data, dict):
+        data.setdefault("oxygen", 100)
     # Reject malformed saves before using a scene number as a list index.
     if not isinstance(data, dict) or data.keys() != new_player("").keys():
         return None
     if not isinstance(data["name"], str) or type(data["equipped"]) is not bool:
         return None
     for key, low, high in [("garden_points", 4, 113), ("noise_marks", 0, 22),
-                           ("next_scene", 1, 11)]:
+                           ("oxygen", 0, 100), ("next_scene", 1, len(SCENES) + 1)]:
         if type(data[key]) is not int or not low <= data[key] <= high:
             return None
     items = data["inventory"]
@@ -111,15 +118,23 @@ def start_shift(name, weather=None):
 def make_decision(state, letter, rng=None):
     # Convert the one-based scene number to a zero-based list index.
     number = state["next_scene"]
-    if not 1 <= number <= len(SCENES):
+    if finished(state) or not 1 <= number <= len(SCENES):
         return None
     choice = SCENES[number - 1].get_choice(letter.strip())
     if choice is None:
         return None  # An invalid choice costs no turn.
     added = apply_choice(state, choice["points"], choice["noise"])
+    # Resolve travel and the repair together, once per valid choice.
+    player = Player.from_dict(state)
+    player.change_oxygen(-5)
+    if choice["points"] == 5:
+        player.change_oxygen(10)
+    elif choice["points"] < 0:
+        player.change_oxygen(-15)
+    state["oxygen"] = player.oxygen
     state["next_scene"] += 1
     message = choice["result"] + f"\nNoise added after equipment: {added}"
     # Check the scene just completed, so loading scene six cannot repeat the event.
-    if number == 5:
+    if number == 5 and state["oxygen"] > 0:
         message += "\n" + random_event(state, rng)
-    return message
+    return message + f"\nOxygen remaining: {state['oxygen']}%"
