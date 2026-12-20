@@ -19,6 +19,7 @@ class Player:
         self.inventory = []
         self.collected = False  # Has this room's pickup already been taken?
         self.in_service = False
+        self.detour = "open"  # open, inside or spent for this scene only.
 
         # Determine if the damper is equipped
         self.equipped = False
@@ -53,6 +54,7 @@ class Player:
             "name": self.name,
             "collected": self.collected,
             "in_service": self.in_service,
+            "detour": self.detour,
             "oxygen": self.oxygen,
             "garden_points": self.garden_points,
             "noise_marks": self.noise_marks,
@@ -69,6 +71,7 @@ class Player:
 
         player.collected = state["collected"]
         player.in_service = state["in_service"]
+        player.detour = state["detour"]
         player.oxygen = state["oxygen"]
         player.garden_points = state["garden_points"]
         player.noise_marks = state["noise_marks"]

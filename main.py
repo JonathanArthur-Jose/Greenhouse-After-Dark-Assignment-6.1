@@ -1,7 +1,7 @@
 """Terminal version of Greenhouse After Dark."""
 from game_logic import (START, MIN_POINTS, MAX_NOISE, SAVE, SUPPLIES, new_player,
     add_item, use_item, apply_choice, won, save_game, load_game, start_shift, make_decision, finished)
-from game_logic import available, collect, current_room, ITEMS
+from game_logic import route, travel, available, collect, current_room, ITEMS
 # Import external libraries to improve the game's appearance
 from rich.console import Console
 from rich.panel import Panel
@@ -244,10 +244,17 @@ def play(state, path=SAVE, rng=None):
     while not finished(state):
         print("Next scene", state["next_scene"], "| Supplies", state["inventory"])
         print(current_room(state).name, "| Oxygen", state["oxygen"], "%")
+        destination = route(state)
+        if destination:
+            print("Type go to visit", destination.name, "once (-5 oxygen), or Enter to stay.")
         pickup = available(state)
         if pickup:
             print("Found", pickup, "-", ITEMS[pickup].description, "Type take to collect.")
         action = input("Enter to play, take, item name, or save: ").strip().lower()
+        if action == "go":
+            if not travel(state):
+                print("No available route or insufficient oxygen.")
+            continue
         if action == "take":
             print("Collected." if collect(state) else "Nothing to collect.")
             continue

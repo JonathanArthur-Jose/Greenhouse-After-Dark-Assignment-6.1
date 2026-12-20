@@ -20,12 +20,41 @@ SERVICE = Location("Service room", "One circuit remains powered. Choose one acti
 })
 
 
+# Each optional room belongs to a junction. Its actions do not advance the story.
+ROUTES = {
+    3: Location("Airlock workshop", "A reserve line rattles behind the hatch. You have time for one job.", {
+        "A": {"text": "Open the reserve line (+20 oxygen, +1 noise).", "effect": (20, 1, 0)},
+        "B": {"text": "Wrap the rattling pipe (-2 noise).", "effect": (0, -2, 0)},
+        "C": {"text": "Return without touching the equipment.", "effect": (0, 0, 0)}}),
+    7: Location("Seed vault", "The backup battery can run the grow lamps or the air scrubber once.", {
+        "A": {"text": "Power the grow lamps (+8 garden, -5 oxygen).", "effect": (-5, 0, 8)},
+        "B": {"text": "Power the air scrubber (+15 oxygen).", "effect": (15, 0, 0)},
+        "C": {"text": "Leave the battery on standby and return.", "effect": (0, 0, 0)}})
+}
+
+
+def route(state):
+    if not finished(state) and not state["in_service"] and state["detour"] == "open":
+        return ROUTES.get(state["next_scene"])
+
+
+def travel(state):
+    # Refuse a fatal trip. Entering is optional and the return is included.
+    if not route(state) or state["oxygen"] <= 5:
+        return False
+    state["oxygen"] -= 5
+    state["detour"] = "inside"
+    return True
+
+
 def current_room(state):
+    if state["detour"] == "inside":
+        return ROUTES[state["next_scene"]]
     return SERVICE if state["in_service"] else SCENES[state["next_scene"] - 1]
 
 
 def available(state):
-    if finished(state) or state["in_service"] or state["collected"]:
+    if finished(state) or state["in_service"] or state["detour"] == "inside" or state["collected"]:
         return None
     return PICKUPS.get(state["next_scene"])
 
@@ -58,7 +87,7 @@ def add_item(state, item):
 def use_item(state, item):
 
     # Make sure the player owns the requested item
-    if finished(state) or state["in_service"] or item not in state["inventory"] or item not in ITEMS:
+    if finished(state) or state["in_service"] or state["detour"] == "inside" or item not in state["inventory"] or item not in ITEMS:
         return False
 
     # Create a player from the current game state
@@ -108,6 +137,7 @@ def load_game(path=SAVE):
     # Assignment 7.1 checkpoints predate oxygen. Give those players a full tank.
     if isinstance(data, dict):
         data.setdefault("oxygen", 100)
+        data.setdefault("detour", "open")
         data.setdefault("in_service", False)
         data.setdefault("collected", False)
         if any(type(data[k]) is not bool for k in ("in_service", "collected")):
@@ -117,10 +147,16 @@ def load_game(path=SAVE):
         return None
     if not isinstance(data["name"], str) or type(data["equipped"]) is not bool:
         return None
-    for key, low, high in [("garden_points", 4, 127), ("noise_marks", 0, 22),
+    for key, low, high in [("garden_points", 4, 135), ("noise_marks", 0, 23),
                            ("oxygen", 0, 100), ("next_scene", 1, len(SCENES) + 1)]:
         if type(data[key]) is not int or not low <= data[key] <= high:
             return None
+    if data["detour"] not in ("open", "inside", "spent"):
+        return None
+    if data["detour"] != "open" and data["next_scene"] not in ROUTES:
+        return None
+    if data["detour"] == "inside" and (data["in_service"] or finished(data)):
+        return None
     items = data["inventory"]
     if not isinstance(items, list) or any(not isinstance(i, str) or i not in ITEMS for i in items):
         return None
@@ -154,6 +190,13 @@ def make_decision(state, letter, rng=None):
     choice = current_room(state).get_choice(key)
     if choice is None:
         return None  # An invalid choice costs no turn.
+    if state["detour"] == "inside":
+        oxygen, noise, points = choice["effect"]
+        state["oxygen"] = max(0, min(100, state["oxygen"] + oxygen))
+        state["noise_marks"] = max(0, state["noise_marks"] + noise)
+        state["garden_points"] += points
+        state["detour"] = "spent"  # No repeat rewards, even after reloading.
+        return choice["text"] + "  Returned to " + current_room(state).name
     if state["in_service"]:
         # This detour returns to the same scene without a second event or travel fee.
         player = Player.from_dict(state)
@@ -166,6 +209,7 @@ def make_decision(state, letter, rng=None):
         player.in_service = False
         state.update(player.to_dict())
         return "Service complete. Back at " + current_room(state).name
+    state["detour"] = "open"
     state["collected"] = False
     added = apply_choice(state, choice["points"], choice["noise"])
     # Resolve travel and the repair together, once per valid choice.
