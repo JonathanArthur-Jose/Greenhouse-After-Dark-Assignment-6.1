@@ -1,4 +1,4 @@
-# Greenhouse After Dark · MS539 Assignment 6.1
+# Greenhouse After Dark · MS539 Assignment 7.1
 
 A ten-decision oxygen garden adventure aboard Eden’s Wake. This function-based edition adapts main_backup.py. The game uses Python alone. Open the extracted folder containing main.py in VS Code. In a Windows PowerShell terminal run these commands one at a time.
 
